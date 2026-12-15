@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>DEWDROP · Brass Run</title>
+    <meta
+      name="description"
+      content="Race a goggled caterpillar through a rain-soaked greenhouse. Dodge 16 barriers and steal back time with 12 brass seals."
+    />
+    <meta property="og:title" content="DEWDROP · Brass Run" />
+    <meta
+      property="og:image"
+      content="https://jasonmichalas.github.io/dewdrop/preview.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        background: #172e29;
+        color: #fff4cf;
+        overflow: hidden;
+        font: 15px system-ui;
+      }
+      canvas {
+        display: block;
+      }
+      aside {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        text-shadow: 0 2px 6px #031711;
+        z-index: 2;
+        background: linear-gradient(
+          #0a21195c,
+          transparent 19%,
+          transparent 78%,
+          #07181275
+        );
+      }
+      h1 {
+        font: 800 23px system-ui;
+        text-transform: uppercase;
+        letter-spacing: 3px;
+        margin: 22px 30px;
+      }
+      #quest {
+        position: absolute;
+        right: 26px;
+        top: 24px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: #102d25d4;
+        border: 1px solid #fff9b542;
+        padding: 10px 19px;
+        border-radius: 32px;
+      }
+      #petals {
+        font-size: 21px;
+        color: #ffe079;
+        letter-spacing: 3px;
+      }
+      footer {
+        position: absolute;
+        bottom: 20px;
+        text-align: center;
+        width: 100%;
+        font-size: 13px;
+      }
+      b {
+        color: #ffdc81;
+      }
+      #hint {
+        position: absolute;
+        bottom: 70px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 24px;
+        background: #112319cc;
+        padding: 9px 16px;
+        text-align: center;
+        white-space: nowrap;
+      }
+      #hint:empty,
+      nav,
+      .clean aside {
+        display: none;
+      }
+      #trial {
+        position: absolute;
+        left: 30px;
+        top: 69px;
+        width: 104px;
+        height: 31px;
+        font-size: 13px;
+        border-radius: 6px;
+        letter-spacing: 0.5px;
+      }
+      button {
+        color: #fff3ce;
+        background: #0e2b23bd;
+        border: 1px solid #fff6dc85;
+        border-radius: 30px;
+        font: 600 16px system-ui;
+        width: 46px;
+        height: 46px;
+        pointer-events: auto;
+      }
+      @media (pointer: coarse), (max-width: 780px) {
+        h1,
+        footer {
+          display: none;
+        }
+        #trial {
+          left: 10px;
+          top: 15px;
+          width: 84px;
+          font-size: 11px;
+        }
+        #quest {
+          top: 12px;
+          right: 10px;
+          font-size: 12px;
+        }
+        nav {
+          display: flex;
+          justify-content: space-between;
+          position: absolute;
+          left: 12px;
+          right: 12px;
+          bottom: 22px;
+          gap: 4px;
+        }
+        button {
+          width: min(11vw, 49px);
+        }
+        #hint {
+          bottom: 83px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <h1>Dewdrop</h1>
+      <button id="trial" data-k="t">Brass Run</button>
+      <div id="quest">
+        <span id="petals">✧✧✧</span><span id="goal">After the rain</span>
+      </div>
+      <div id="hint"></div>
+      <footer>
+        <b>WASD</b> Move &nbsp; · &nbsp; <b>Shift</b> Hurry &nbsp; · &nbsp;
+        <b>Space</b> Jump &nbsp; · &nbsp; <b>E</b> Interact &nbsp; · &nbsp;
+        <b>Drag</b> Look &nbsp; · &nbsp; <b>F</b> Inspect &nbsp; · &nbsp;
+        <b>B</b> Audio &nbsp; · &nbsp; <b>H</b> Hide &nbsp; · &nbsp;
+        <b>V</b> Tour &nbsp; · &nbsp; <b>R</b> Restart
+      </footer>
+      <nav>
+        <button data-k="a">←</button><button data-k="d">→</button
+        ><button data-k="s">↓</button><button data-k="w">↑</button
+        ><button data-k="b">♫</button><button data-k="r">↺</button
+        ><button data-k=" ">⤴</button><button data-k="e">E</button>
+      </nav>
+      <button id="runs">Times</button>
+      <section id="board" hidden>
+        <article>
+          <button id="hide" aria-label="Close">×</button>
+          <small>DEWDROP &nbsp; / &nbsp; FOUNDRY CIRCUIT</small>
+          <h2 id="finish"></h2>
+          <p id="splits"></p>
+          <div id="tabs">
+            <button id="local">My runs</button
+            ><button id="online">Global top 50</button
+            ><button id="watch">Watch 11.65s</button>
+          </div>
+          <p id="status"></p>
+          <div id="scores"></div>
+          <div id="actions">
+            <button id="retry">Race again</button
+            ><button id="send">Submit replay</button>
+          </div>
+          <small class="fineprint"
+            >Submission shares your controls and an anonymous rider ID for
+            verification. Your callsign, time and seals are public.</small
+          >
+        </article>
+      </section>
+      <style>
+        #runs {
+          position: absolute;
+          left: 142px;
+          top: 69px;
+          width: 75px;
+          height: 31px;
+          border-radius: 6px;
+          font-size: 13px;
+        }
+        #trial {
+          background: #ffbc49;
+          color: #161510;
+          font-weight: 800;
+          text-shadow: none;
+        }
+        #board:not([hidden]) {
+          display: grid;
+          place-items: center;
+          position: absolute;
+          inset: 0;
+          background: #02060988;
+          pointer-events: auto;
+          z-index: 5;
+        }
+        article {
+          width: min(91vw, 510px);
+          max-height: 92dvh;
+          background: #101719f7;
+          box-shadow: 0 12px 55px #0007;
+          border-top: 4px solid #ffbc49;
+          padding: 22px;
+          border-radius: 10px;
+          overflow: auto;
+          touch-action: pan-y;
+          position: relative;
+        }
+        article * {
+          touch-action: pan-y;
+        }
+        article button {
+          width: auto;
+          height: auto;
+          padding: 9px 16px;
+          font-size: 14px;
+          border-radius: 6px;
+        }
+        #hide {
+          position: absolute;
+          right: 10px;
+          top: 11px;
+          background: transparent;
+          border: none;
+          font-size: 23px;
+        }
+        small {
+          font-size: 12px;
+          letter-spacing: 1.6px;
+          color: #ffbc49;
+        }
+        h2 {
+          font: bold italic 33px system-ui;
+          margin: 9px 0;
+        }
+        p {
+          font-size: 14px;
+          color: #dfe3dd;
+          margin: 10px 0 16px;
+        }
+        #scores {
+          max-height: 28dvh;
+          overflow-y: auto;
+          font:
+            14px ui-monospace,
+            monospace;
+        }
+        #scores div {
+          display: grid;
+          grid-template-columns: 12% 43% 17% 28%;
+          padding: 11px 0;
+          border-top: 1px solid #aeb8b827;
+        }
+        #scores span:last-child {
+          text-align: right;
+          color: #ffd880;
+        }
+        #actions,
+        #tabs {
+          display: flex;
+          gap: 7px;
+          flex-wrap: wrap;
+        }
+        #actions {
+          margin: 19px 0 12px;
+        }
+        #retry {
+          background: #ffbc49;
+          color: #181307;
+          font-weight: 800;
+        }
+        #status {
+          font-size: 13px;
+          margin: 12px 0;
+          color: #b9c9c8;
+        }
+        .fineprint {
+          color: #acb9be;
+          letter-spacing: 0;
+          font-size: 12px;
+          display: block;
+        }
+        @media (pointer: coarse), (max-width: 780px) {
+          #runs {
+            top: 15px;
+            left: 102px;
+            height: 31px;
+            font-size: 11px;
+            width: 54px;
+          }
+          #quest {
+            gap: 4px;
+            padding: 8px 10px;
+          }
+          #goal {
+            max-width: 115px;
+          }
+          #petals {
+            font-size: 15px;
+          }
+          #scores {
+            font-size: 12px;
+          }
+          article {
+            padding: 16px;
+          }
+          #hint {
+            white-space: normal;
+            width: max-content;
+            max-width: 92vw;
+          }
+        }
+      </style>
+    </aside>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>
