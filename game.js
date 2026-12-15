@@ -1,3 +1,4 @@
+import { phrase } from "./music.mjs";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 const { sin, cos, abs, min, max, sqrt, pow, atan2, hypot, floor, exp } = Math,
@@ -2693,7 +2694,57 @@ function note(
 }
 let beat = -1,
   lastStep = 0;
+
+let conductor,
+  barIndex = -1,
+  epoch = 0,
+  playing = new Set();
+function cutMusic() {
+  epoch++;
+  barIndex = -1;
+  for (let track of playing) {
+    try {
+      track.stop();
+    } catch {}
+  }
+  playing.clear();
+}
+function backing() {
+  if (!audio || capture || audio.state !== "running") return;
+  let bar = floor((time + 0.37) / 3.12);
+  if (bar === barIndex) return;
+  barIndex = bar;
+  if (!conductor) {
+    const source =
+      "const render=" +
+      phrase.toString() +
+      "; onmessage=e=>{let [bar,fast,epoch]=e.data;let [left,right]=render(bar,fast,32000);postMessage({left,right,bar,epoch},[left.buffer,right.buffer])}";
+    let url = URL.createObjectURL(
+      new Blob([source], { type: "text/javascript" }),
+    );
+    conductor = new Worker(url);
+    URL.revokeObjectURL(url);
+    conductor.onmessage = ({ data }) => {
+      if (data.epoch !== epoch) return;
+      let music = audio.createBuffer(2, data.left.length, 32000);
+      music.copyToChannel(data.left, 0);
+      music.copyToChannel(data.right, 1);
+      let track = audio.createBufferSource(),
+        gain = audio.createGain();
+      gain.gain.value = trial ? 0.85 : 0.78;
+      track.buffer = music;
+      track.connect(gain).connect(bus);
+      let shift = data.bar * 3.12 - time;
+      if (shift <= -4.7) return;
+      track.start(audio.currentTime + max(0, shift), max(0, -shift));
+      playing.add(track);
+      track.onended = () => playing.delete(track);
+    };
+  }
+  conductor.postMessage([bar, trial, epoch]);
+}
 function score() {
+  backing();
   let b = floor(time / 0.39);
   if (b !== beat) {
     beat = b;
@@ -3580,6 +3631,7 @@ let hud = document.querySelector("#hint"),
   goal = document.querySelector("#goal"),
   petals = document.querySelector("#petals");
 function reset() {
+  cutMusic();
   replaying = false;
   maskIndex = mask = 0;
   hits = stunned = flash = runFrames = 0;
